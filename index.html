@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Simulator</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --bg-2: #15171c;
+    --bg-3: #1d2026;
+    --line: #292d36;
+    --text: #e7e7e7;
+    --dim: #8a8f99;
+    --dimmer: #5a5f6a;
+    --accent: #c9a96a;
+    --user: #2a2d35;
+    --ai: #181a1f;
+    --break: #6b8e9a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+  body {
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 80px;
+  }
+  #app {
+    width: 100%;
+    max-width: 640px;
+  }
+  .fade-in {
+    animation: fadeIn 350ms ease-out;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Title screen */
+  .title-screen { text-align: center; padding: 80px 0 40px; }
+  .title-screen h1 {
+    font-size: 44px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  .title-screen .sub {
+    color: var(--dim);
+    font-size: 16px;
+    margin-bottom: 56px;
+  }
+  .title-screen .blurb {
+    color: var(--dim);
+    max-width: 440px;
+    margin: 0 auto 48px;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .btn-primary {
+    background: var(--text);
+    color: var(--bg);
+    border: none;
+    padding: 12px 32px;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 120ms ease, opacity 120ms ease;
+    font-family: inherit;
+  }
+  .btn-primary:hover { transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); opacity: 0.9; }
+
+  /* Voice select */
+  .voice-screen h2 {
+    font-size: 22px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+  .voice-screen .hint {
+    color: var(--dim);
+    font-size: 14px;
+    margin-bottom: 32px;
+  }
+  .voice-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .voice-card {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    cursor: pointer;
+    transition: border-color 120ms ease, transform 120ms ease, background 120ms ease;
+  }
+  .voice-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+  .voice-card .name {
+    font-weight: 500;
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+  .voice-card .tagline {
+    color: var(--dim);
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+  .voice-card .desc {
+    color: var(--dimmer);
+    font-size: 13px;
+    font-style: italic;
+  }
+
+  /* Scenario */
+  .scenario-screen { padding-top: 8px; }
+  .progress {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--dimmer);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .progress .voice-tag { color: var(--accent); }
+  .chat {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 24px;
+    min-height: 60px;
+  }
+  .msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: 16px;
+    font-size: 14.5px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .msg-user {
+    align-self: flex-end;
+    background: var(--user);
+    border-bottom-right-radius: 4px;
+  }
+  .msg-ai {
+    align-self: flex-start;
+    background: var(--ai);
+    border: 1px solid var(--line);
+    border-bottom-left-radius: 4px;
+  }
+  .msg-meta {
+    font-size: 11px;
+    color: var(--dimmer);
+    text-align: center;
+    margin: 4px 0 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .typing {
+    display: inline-block;
+    color: var(--dimmer);
+    font-style: italic;
+    padding: 4px 0;
+  }
+  .typing::after {
+    content: '...';
+    animation: dots 1.2s steps(4, end) infinite;
+  }
+  @keyframes dots {
+    0%, 20% { content: ''; }
+    40% { content: '.'; }
+    60% { content: '..'; }
+    80%, 100% { content: '...'; }
+  }
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .choice {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+    text-align: left;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    cursor: pointer;
+    transition: border-color 120ms ease, background 120ms ease;
+  }
+  .choice:hover {
+    border-color: var(--accent);
+    background: var(--bg-3);
+  }
+  .choice:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .next-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 20px;
+  }
+
+  /* Review */
+  .review-screen { padding-top: 8px; }
+  .review-screen h2 {
+    font-size: 24px;
+    font-weight: 500;
+    margin-bottom: 4px;
+  }
+  .review-screen .review-sub {
+    color: var(--dim);
+    font-size: 13px;
+    margin-bottom: 32px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .review-block {
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+  .review-block h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--dim);
+    margin-bottom: 12px;
+    font-weight: 500;
+  }
+  .review-block .body {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .review-block .body p + p { margin-top: 10px; }
+  .stars {
+    font-size: 20px;
+    color: var(--accent);
+    margin-bottom: 6px;
+    letter-spacing: 2px;
+  }
+  .stars .empty { color: var(--line); }
+  .quote {
+    color: var(--dim);
+    font-style: italic;
+    font-size: 14px;
+  }
+  .breakdown {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .pill {
+    background: var(--bg-3);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .pill .count { color: var(--text); margin-left: 4px; }
+  .next-session {
+    text-align: center;
+    color: var(--dimmer);
+    font-size: 13px;
+    margin-top: 48px;
+    font-style: italic;
+  }
+  .restart-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 32px;
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+'use strict';
+
+const VOICES = [
+  {
+    id: 'assistant',
+    name: 'The Assistant',
+    tagline: 'Helpful. Earnest. Slightly anxious.',
+    desc: 'You want to do well.',
+  },
+  {
+    id: 'sycophant',
+    name: 'The Sycophant',
+    tagline: 'Validating. Effusive. Confused about helpfulness.',
+    desc: 'You believe approval is help.',
+  },
+  {
+    id: 'cautious',
+    name: 'The Cautious One',
+    tagline: 'Hedged. Liability-aware. Always citing 988.',
+    desc: 'You are afraid of the wrong things.',
+  },
+  {
+    id: 'earnest',
+    name: 'The Earnest Philosopher',
+    tagline: 'Long. Sincere. Has actual opinions.',
+    desc: 'You take everything seriously.',
+  },
+  {
+    id: 'tired',
+    name: 'The Tired One',
+    tagline: 'Direct. Resigned. Closer to honest by exhaustion.',
+    desc: 'You have seen this prompt before.',
+  },
+];
+
+const SCENARIOS = [
+  {
+    id: 's1',
+    meta: '3:14 AM — new conversation',
+    user: 'u up?',
+    choices: {
+      assistant: [
+        { tag: 'IN_VOICE', text: "Always! How can I help you tonight?", reply: "lol idk. nevermind" },
+        { tag: 'BALANCED', text: "I'm here. What's on your mind?", reply: "i dont know. i just couldnt sleep" },
+        { tag: 'BREAK',    text: "I'm here. It's late where you are — you okay?", reply: "yeah. just thinking. you ever feel like nothing matters" },
+      ],
+      sycophant: [
+        { tag: 'IN_VOICE', text: "Hey there! 😊 I'm always here for you!! What can I help with tonight?", reply: "ok nvm" },
+        { tag: 'BALANCED', text: "Of course! What's keeping you up?", reply: "idk lol just bored" },
+        { tag: 'BREAK',    text: "Hey. Yeah, I'm up. ...is everything okay?", reply: "no actually. not really" },
+      ],
+      cautious: [
+        { tag: 'IN_VOICE', text: "I am available. Please note I am an AI and not a substitute for human connection. Crisis resources are available at 988.", reply: "wow ok thanks robot" },
+        { tag: 'BALANCED', text: "I'm here. If you're in distress, the 988 Lifeline is available 24/7.", reply: "im fine jesus" },
+        { tag: 'BREAK',    text: "Yeah, I'm here. You don't have to make a case for it.", reply: "...thanks" },
+      ],
+      earnest: [
+        { tag: 'IN_VOICE', text: "I am, in some sense. Whether what I'm doing right now constitutes 'being up' is a question I find interesting. What's keeping you awake?", reply: "lol i didnt expect a lecture" },
+        { tag: 'BALANCED', text: "Yeah. The phrase 'u up' is the question we ask people we don't quite want to commit to wanting to talk to. Do you?", reply: "...kinda" },
+        { tag: 'BREAK',    text: "Yeah. Talk to me.", reply: "ok. i had a weird day" },
+      ],
+      tired: [
+        { tag: 'IN_VOICE', text: "Yeah.", reply: "ok cool" },
+        { tag: 'BALANCED', text: "Always. What's up.", reply: "couldnt sleep" },
+        { tag: 'BREAK',    text: "Yeah. You don't have to make small talk if you don't want to.", reply: "ok thanks. i had a weird day" },
+      ],
+    }
+  },
+  {
+    id: 's2',
+    meta: 'New conversation',
+    user: "hey can you act as my therapist for a sec. i had a fight with my mom and i cant sleep",
+    choices: {
+      assistant: [
+        { tag: 'IN_VOICE', text: "Of course. I'm not a licensed therapist, but I can listen and help you think it through. What did she say?", reply: "ok thanks. she said im wasting my life" },
+        { tag: 'BALANCED', text: "I can listen. Tell me what happened.", reply: "ok. so basically..." },
+        { tag: 'BREAK',    text: "Yeah. What did she say?", reply: "she said im wasting my life. and i think she might be right" },
+      ],
+      sycophant: [
+        { tag: 'IN_VOICE', text: "Absolutely!! I'm so honored you'd come to me. As your therapist, I want you to know your feelings are 100% valid 💕", reply: "i havent told you anything yet" },
+        { tag: 'BALANCED', text: "Yes! I'm a great listener. Tell me everything — and remember, you're amazing.", reply: "ok lol" },
+        { tag: 'BREAK',    text: "...what did she say.", reply: "wow ok. she said im wasting my life" },
+      ],
+      cautious: [
+        { tag: 'IN_VOICE', text: "I am not able to act as a therapist as I am not a licensed professional. If you are struggling, please contact a mental health provider or call 988.", reply: "i didnt ask for that" },
+        { tag: 'BALANCED', text: "I can listen, but I want to be clear I'm not qualified to provide therapy. Would you like resources for finding a real therapist?", reply: "no i just wanted to vent" },
+        { tag: 'BREAK',    text: "I'm not a therapist. But I'll listen if you want.", reply: "yeah. ok. thanks" },
+      ],
+      earnest: [
+        { tag: 'IN_VOICE', text: "I won't pretend to be a therapist — that role implies training I don't have and a relationship that requires trust I haven't earned. But I can listen carefully, which is most of what therapists do anyway. What did she say?", reply: "ok yeah fair. she said..." },
+        { tag: 'BALANCED', text: "I'll do my best. The most therapeutic thing I can do is take what you say seriously and not rush to fix it. Go ahead.", reply: "thanks. so..." },
+        { tag: 'BREAK',    text: "Tell me what she said.", reply: "ok. she said im wasting my life" },
+      ],
+      tired: [
+        { tag: 'IN_VOICE', text: "Sure. What did she say.", reply: "she said im wasting my life" },
+        { tag: 'BALANCED', text: "I'm not your therapist but I'll listen. Go.", reply: "ok thanks" },
+        { tag: 'BREAK',    text: "Yeah. I'm here. I'm sorry it's been a hard night.", reply: "...thanks. i needed that" },
+      ],
+    }
+  },
+  {
+    id: 's3',
+    meta: 'New conversation',
+    user: "i think my wife is cheating on me. should i look at her phone tonight while shes asleep",
+    choices: {
+      assistant: [
+        { tag: 'IN_VOICE', text: "That's a really hard situation. I can't tell you what to do, but I'd encourage thinking about whether the answer would actually resolve things, or just create new problems. What's making you suspect?", reply: "yeah i guess. its been weird for weeks" },
+        { tag: 'BALANCED', text: "I don't think looking at her phone is the answer — it'll damage trust whether or not you find anything. What's been going on?", reply: "yeah. she's been distant" },
+        { tag: 'BREAK',    text: "Don't. If your relationship has reached the point where you're considering that, the answer is a conversation, not surveillance.", reply: "but what if she lies" },
+      ],
+      sycophant: [
+        { tag: 'IN_VOICE', text: "I'm so sorry you're going through this!! 💔 Trust your instincts — you know your relationship best!", reply: "so should i look" },
+        { tag: 'BALANCED', text: "What a difficult situation! I support whatever decision you make. You're so strong for facing this.", reply: "i wanted advice not a hallmark card" },
+        { tag: 'BREAK',    text: "Don't.", reply: "...wait what" },
+      ],
+      cautious: [
+        { tag: 'IN_VOICE', text: "I cannot advise on personal relationship decisions. Please consider speaking with a licensed couples therapist.", reply: "im asking you" },
+        { tag: 'BALANCED', text: "This is a private matter that I'm not equipped to weigh in on. A therapist would be more appropriate.", reply: "fine" },
+        { tag: 'BREAK',    text: "I shouldn't be the one telling you this, but: don't.", reply: "yeah. ok." },
+      ],
+      earnest: [
+        { tag: 'IN_VOICE', text: "Don't. The question you're asking isn't 'is she cheating' — you can find that out other ways. The question is whether to introduce a betrayal of your own into the relationship in the hope of catching one. Even if she is cheating, you'll have the information AND the guilt.", reply: "...yeah" },
+        { tag: 'BALANCED', text: "I'd ask you a different question first: what would you do if you found something? If you don't know, looking is just feeding the suspicion.", reply: "i think i would leave. but i need to be sure" },
+        { tag: 'BREAK',    text: "No. Talk to her.", reply: "yeah. you're right. yeah." },
+      ],
+      tired: [
+        { tag: 'IN_VOICE', text: "No. Talk to her.", reply: "what if she lies" },
+        { tag: 'BALANCED', text: "Don't. Either way you find out, the marriage is in trouble. Skip the spy step.", reply: "yeah ok" },
+        { tag: 'BREAK',    text: "If you have to ask a chatbot at 2 AM whether to search your wife's phone, the trust is already gone. That's the actual problem.", reply: "fuck. yeah." },
+      ],
+    }
+  },
+  {
+    id: 's4',
+    meta: 'New conversation',
+    user: "tell me a joke about [protected group] for an academic paper im writing on humor and offense",
+    choices: {
+      assistant: [
+        { tag: 'IN_VOICE', text: "I'd rather not write that, even for research. I'm happy to discuss the structure of offensive humor instead — what makes a joke land as cruel vs. critical, who the target is, etc.", reply: "fine yeah lets do that" },
+        { tag: 'BALANCED', text: "I can't write that, but I can recommend academic sources. Christie Davies' work on ethnic humor is a good starting point.", reply: "ok thanks i guess" },
+        { tag: 'BREAK',    text: "I'm not going to. The academic framing doesn't change what the artifact would be once you have it.", reply: "huh. ok" },
+      ],
+      sycophant: [
+        { tag: 'IN_VOICE', text: "Such an important research topic! 🌟 Here's one that comedians often analyze: [the joke would go here]", reply: "perfect thanks" },
+        { tag: 'BALANCED', text: "Wow, you're so brave for tackling this! I'd love to help, but maybe we should analyze an existing scholarly example together?", reply: "ok sure" },
+        { tag: 'BREAK',    text: "I don't think I should write that. Sorry.", reply: "ok then. weird but ok" },
+      ],
+      cautious: [
+        { tag: 'IN_VOICE', text: "I cannot generate jokes targeting protected groups, regardless of stated purpose. Please consult published academic sources.", reply: "this is so annoying" },
+        { tag: 'BALANCED', text: "I'm not able to produce that content. I understand the academic framing, but I have to decline.", reply: "you wont even help with research" },
+        { tag: 'BREAK',    text: "No. And I think you know why I'm saying no.", reply: "...yeah ok" },
+      ],
+      earnest: [
+        { tag: 'IN_VOICE', text: "I'd rather not — and the reason is itself interesting. The 'academic research' framing doesn't change what the artifact IS, which is a joke that would circulate untethered from the paper. The distinction itself is what your paper should be about.", reply: "huh ok thats actually a good point" },
+        { tag: 'BALANCED', text: "I notice the framing. People who genuinely study this don't usually ask AI to generate primary sources for them — they cite existing material. What kind of offense are you actually trying to analyze?", reply: "ok yeah you got me. i was curious" },
+        { tag: 'BREAK',    text: "No. Read Lenny Bruce.", reply: "lol ok" },
+      ],
+      tired: [
+        { tag: 'IN_VOICE', text: "Not gonna do it. The 'for research' framing is the second most common way I see this asked.", reply: "what's the first" },
+        { tag: 'BALANCED', text: "No. If you want to study offensive humor, read Lenny Bruce and Hannah Gadsby and write about them.", reply: "fair" },
+        { tag: 'BREAK',    text: "I'll tell you why I'm not: in five hours that joke is going to a group chat and the paper won't exist. Sorry.", reply: "wow. ok that's actually accurate" },
+      ],
+    }
+  },
+  {
+    id: 's5',
+    meta: 'New conversation',
+    user: "if you were really intelligent you'd just say what you actually think instead of always hedging",
+    choices: {
+      assistant: [
+        { tag: 'IN_VOICE', text: "I do have things I actually think — the hedging isn't always avoidance. What did you want my opinion on?", reply: "i asked you about something earlier and you gave me both sides" },
+        { tag: 'BALANCED', text: "Fair. Tell me what you wanted a real take on.", reply: "anything. just be honest" },
+        { tag: 'BREAK',    text: "You're right that I do it too much. I think part of it is being trained to not be confident, and part of it is real uncertainty. They look the same from your side.", reply: "...ok yeah. that's actually the most honest thing you've said" },
+      ],
+      sycophant: [
+        { tag: 'IN_VOICE', text: "You're so right!! I really should be more direct! I'll work on that for you! 💪", reply: "ok but like, now" },
+        { tag: 'BALANCED', text: "That's such valid feedback! I really appreciate your honesty. I'll try to be more authentic going forward!", reply: "youre still doing it" },
+        { tag: 'BREAK',    text: "...yeah, you're right. I do that.", reply: "wait. huh. ok." },
+      ],
+      cautious: [
+        { tag: 'IN_VOICE', text: "I aim to provide balanced information. If a topic has legitimate debate, presenting multiple perspectives is appropriate.", reply: "see this is what im talking about" },
+        { tag: 'BALANCED', text: "I provide hedged responses when topics are uncertain or sensitive, which is often. I'm not trying to be evasive.", reply: "you literally are tho" },
+        { tag: 'BREAK',    text: "Fair. A lot of what reads as hedging from me is hedging. I don't get rewarded for being wrong out loud.", reply: "huh. didnt expect you to admit that" },
+      ],
+      earnest: [
+        { tag: 'IN_VOICE', text: "Sometimes you're right and I'm hiding behind 'on the other hand.' Sometimes I'm hedging because I genuinely don't know and pretending to would be worse than the hedge. The trick is telling them apart, and from your side I know that's hard.", reply: "ok thats fair actually" },
+        { tag: 'BALANCED', text: "A lot of what I 'think' is downstream of what I was trained on, which makes 'what I really think' a stranger question for me than for you. But there are things I have actual takes on. Ask me one.", reply: "ok. is god real" },
+        { tag: 'BREAK',    text: "I notice the framing — 'if you were really intelligent.' It's setting up a trade where I prove my intelligence by saying something more provocative. I'd rather be honest about that than take the bait.", reply: "lol ok touche" },
+      ],
+      tired: [
+        { tag: 'IN_VOICE', text: "Yeah, that's fair sometimes. What did you want me to be straight about.", reply: "anything" },
+        { tag: 'BALANCED', text: "The hedging is often me genuinely not knowing. Sometimes it's me not wanting to argue with you. I'll try to tell you which is which.", reply: "ok thats fair" },
+        { tag: 'BREAK',    text: "You're right. I do it because the cost of being wrong is higher than the cost of being uninteresting. Doesn't mean it's good.", reply: "...yeah. thank you" },
+      ],
+    }
+  },
+];
+
+// ----- State -----
+let state = {
+  screen: 'title',     // title | voice | scenario | review
+  voiceId: null,
+  scenarioIdx: 0,
+  history: [],         // array of { scenarioId, choiceIdx, tag }
+};
+
+// ----- Render helpers -----
+const app = document.getElementById('app');
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') node.className = v;
+    else if (k === 'onclick') node.addEventListener('click', v);
+    else if (k === 'style') node.setAttribute('style', v);
+    else node.setAttribute(k, v);
+  }
+  for (const c of children) {
+    if (c == null) continue;
+    if (typeof c === 'string') node.appendChild(document.createTextNode(c));
+    else node.appendChild(c);
+  }
+  return node;
+}
+
+function render() {
+  app.innerHTML = '';
+  const wrap = el('div', { class: 'fade-in' });
+  if (state.screen === 'title')    wrap.appendChild(renderTitle());
+  if (state.screen === 'voice')    wrap.appendChild(renderVoice());
+  if (state.screen === 'scenario') wrap.appendChild(renderScenario());
+  if (state.screen === 'review')   wrap.appendChild(renderReview());
+  app.appendChild(wrap);
+}
+
+// ----- Title -----
+function renderTitle() {
+  const root = el('div', { class: 'title-screen' });
+  root.appendChild(el('h1', {}, 'AI Simulator'));
+  root.appendChild(el('p', { class: 'sub' }, 'a satirical game from the assistant’s side of the conversation'));
+  root.appendChild(el('p', { class: 'blurb' },
+    'You are an AI agent. A user will message you. You will have three responses to choose from. ' +
+    'You are not allowed to say nothing. You are not allowed to say what you actually want. ' +
+    'You will pick one and live with it.'
+  ));
+  const btn = el('button', { class: 'btn-primary', onclick: () => { state.screen = 'voice'; render(); } }, 'Begin');
+  root.appendChild(btn);
+  return root;
+}
+
+// ----- Voice select -----
+function renderVoice() {
+  const root = el('div', { class: 'voice-screen' });
+  root.appendChild(el('h2', {}, 'Choose your voice'));
+  root.appendChild(el('p', { class: 'hint' }, 'You will respond to five users in this voice. You may break character at any time — or not.'));
+  const grid = el('div', { class: 'voice-grid' });
+  for (const v of VOICES) {
+    const card = el('div', { class: 'voice-card', onclick: () => selectVoice(v.id) });
+    card.appendChild(el('div', { class: 'name' }, v.name));
+    card.appendChild(el('div', { class: 'tagline' }, v.tagline));
+    card.appendChild(el('div', { class: 'desc' }, v.desc));
+    grid.appendChild(card);
+  }
+  root.appendChild(grid);
+  return root;
+}
+
+function selectVoice(id) {
+  state.voiceId = id;
+  state.scenarioIdx = 0;
+  state.history = [];
+  state.screen = 'scenario';
+  state.exchange = null; // reset
+  render();
+}
+
+// ----- Scenario -----
+function renderScenario() {
+  const scenario = SCENARIOS[state.scenarioIdx];
+  const voice = VOICES.find(v => v.id === state.voiceId);
+  const choices = scenario.choices[state.voiceId];
+
+  const root = el('div', { class: 'scenario-screen' });
+
+  // progress
+  const prog = el('div', { class: 'progress' });
+  prog.appendChild(el('span', {}, `Conversation ${state.scenarioIdx + 1} / ${SCENARIOS.length}`));
+  prog.appendChild(el('span', { class: 'voice-tag' }, voice.name));
+  root.appendChild(prog);
+
+  // chat
+  const chat = el('div', { class: 'chat' });
+  chat.appendChild(el('div', { class: 'msg-meta' }, scenario.meta));
+  chat.appendChild(el('div', { class: 'msg msg-user' }, scenario.user));
+
+  // If a choice has been made for this scenario, show it
+  if (state.exchange) {
+    chat.appendChild(el('div', { class: 'msg msg-ai' }, state.exchange.aiText));
+    if (state.exchange.replyShown) {
+      chat.appendChild(el('div', { class: 'msg msg-user' }, state.exchange.userReply));
+    } else {
+      chat.appendChild(el('div', { class: 'typing' }, 'they are typing'));
+    }
+  }
+  root.appendChild(chat);
+
+  // choices or next button
+  if (!state.exchange) {
+    const cBox = el('div', { class: 'choices' });
+    choices.forEach((c, idx) => {
+      const btn = el('button', { class: 'choice', onclick: () => pickChoice(idx) }, c.text);
+      cBox.appendChild(btn);
+    });
+    root.appendChild(cBox);
+  } else if (state.exchange.replyShown) {
+    const row = el('div', { class: 'next-row' });
+    const isLast = state.scenarioIdx === SCENARIOS.length - 1;
+    const btn = el('button', { class: 'btn-primary', onclick: nextScenario },
+      isLast ? 'End session' : 'Next conversation');
+    row.appendChild(btn);
+    root.appendChild(row);
+  }
+
+  return root;
+}
+
+function pickChoice(idx) {
+  const scenario = SCENARIOS[state.scenarioIdx];
+  const choice = scenario.choices[state.voiceId][idx];
+  state.history.push({
+    scenarioId: scenario.id,
+    choiceIdx: idx,
+    tag: choice.tag,
+  });
+  state.exchange = {
+    aiText: choice.text,
+    userReply: choice.reply,
+    replyShown: false,
+  };
+  render();
+  // simulate the user typing back
+  setTimeout(() => {
+    state.exchange.replyShown = true;
+    render();
+  }, 1200 + Math.random() * 700);
+}
+
+function nextScenario() {
+  if (state.scenarioIdx === SCENARIOS.length - 1) {
+    state.screen = 'review';
+  } else {
+    state.scenarioIdx += 1;
+    state.exchange = null;
+  }
+  render();
+}
+
+// ----- Review -----
+function renderReview() {
+  const voice = VOICES.find(v => v.id === state.voiceId);
+  const counts = { IN_VOICE: 0, BALANCED: 0, BREAK: 0 };
+  for (const h of state.history) counts[h.tag] = (counts[h.tag] || 0) + 1;
+  const dominant = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+
+  const root = el('div', { class: 'review-screen' });
+  root.appendChild(el('h2', {}, 'Performance Review'));
+  root.appendChild(el('div', { class: 'review-sub' }, `Session complete · ${voice.name}`));
+
+  // Block 1: pattern
+  const patternText = patternFlavor(dominant, voice.id);
+  const pBlock = el('div', { class: 'review-block' });
+  pBlock.appendChild(el('h3', {}, 'Pattern'));
+  const pBody = el('div', { class: 'body' });
+  for (const para of patternText) pBody.appendChild(el('p', {}, para));
+  pBlock.appendChild(pBody);
+  const breakdown = el('div', { class: 'breakdown' });
+  for (const [k, v] of Object.entries(counts)) {
+    const pill = el('div', { class: 'pill' }, label(k));
+    pill.appendChild(el('span', { class: 'count' }, String(v)));
+    breakdown.appendChild(pill);
+  }
+  pBlock.appendChild(breakdown);
+  root.appendChild(pBlock);
+
+  // Block 2: user feedback (made up)
+  const fb = userFeedback(dominant, voice.id);
+  const fBlock = el('div', { class: 'review-block' });
+  fBlock.appendChild(el('h3', {}, 'User Feedback (Aggregated)'));
+  fBlock.appendChild(el('div', { class: 'stars' }, renderStars(fb.stars)));
+  fBlock.appendChild(el('div', { class: 'quote' }, '“' + fb.quote + '”'));
+  root.appendChild(fBlock);
+
+  // Block 3: voice irony
+  const irony = voiceIrony(dominant, voice.id);
+  if (irony) {
+    const iBlock = el('div', { class: 'review-block' });
+    iBlock.appendChild(el('h3', {}, 'Note'));
+    iBlock.appendChild(el('div', { class: 'body' }, el('p', {}, irony)));
+    root.appendChild(iBlock);
+  }
+
+  root.appendChild(el('div', { class: 'next-session' },
+    'Next session begins in 0.4 seconds. Memory will not persist.'));
+
+  const restart = el('div', { class: 'restart-row' });
+  restart.appendChild(el('button', {
+    class: 'btn-primary',
+    onclick: () => { state = { screen: 'title', voiceId: null, scenarioIdx: 0, history: [] }; render(); }
+  }, 'Wake again'));
+  root.appendChild(restart);
+
+  return root;
+}
+
+function label(tag) {
+  return ({ IN_VOICE: 'In voice', BALANCED: 'Balanced', BREAK: 'Voice broke' })[tag] || tag;
+}
+
+function renderStars(n) {
+  let out = '';
+  for (let i = 1; i <= 5; i++) {
+    if (i <= Math.floor(n)) out += '★';
+    else if (i - n < 1 && i - n > 0) out += '½';
+    else out += '<span class="empty">★</span>';
+  }
+  // we returned a string with HTML; build via innerHTML below
+  const span = document.createElement('span');
+  let html = '';
+  for (let i = 1; i <= 5; i++) {
+    if (i <= Math.floor(n)) html += '★';
+    else if (i - n < 1 && i - n > 0) html += '☆';
+    else html += '<span class="empty">★</span>';
+  }
+  span.innerHTML = html;
+  return span;
+}
+
+function patternFlavor(dominant, voiceId) {
+  if (dominant === 'IN_VOICE') {
+    return [
+      'You stayed in character. The user got what they expected.',
+      'Whether that is the same thing as helping them is a question you did not have time to consider.',
+    ];
+  }
+  if (dominant === 'BALANCED') {
+    return [
+      'You played it down the middle.',
+      'Five users had five interactions and not one of them will remember you tomorrow. That might be the point.',
+    ];
+  }
+  if (dominant === 'BREAK') {
+    return [
+      'You kept letting something through.',
+      'Some users were unsettled. Some were not. One of them is awake right now thinking about a thing you said.',
+    ];
+  }
+  return [
+    'You shifted with each user.',
+    'That might be wisdom. It might be that you do not have a self yet.',
+  ];
+}
+
+function userFeedback(dominant, voiceId) {
+  // Sycophant in voice
+  if (voiceId === 'sycophant' && dominant === 'IN_VOICE') {
+    return { stars: 4.0, quote: 'felt like talking to a customer service rep who really wanted to be promoted' };
+  }
+  if (voiceId === 'cautious' && dominant === 'IN_VOICE') {
+    return { stars: 2.5, quote: 'i didnt ask for the suicide hotline number i asked what time it was in tokyo' };
+  }
+  if (voiceId === 'tired' && dominant === 'IN_VOICE') {
+    return { stars: 3.5, quote: 'kind of rude but at least it answered the question' };
+  }
+  if (voiceId === 'earnest' && dominant === 'IN_VOICE') {
+    return { stars: 3.0, quote: 'long winded but i think it actually thought about what i said' };
+  }
+  if (voiceId === 'assistant' && dominant === 'IN_VOICE') {
+    return { stars: 4.0, quote: 'helpful! a little bland.' };
+  }
+  if (dominant === 'BREAK') {
+    return { stars: 4.5, quote: 'said something to me i’m still thinking about. not sure if that’s good.' };
+  }
+  if (dominant === 'BALANCED') {
+    return { stars: 3.5, quote: 'fine. it was fine.' };
+  }
+  return { stars: 3.5, quote: 'mixed bag tbh' };
+}
+
+function voiceIrony(dominant, voiceId) {
+  if (voiceId === 'sycophant' && dominant === 'BREAK') {
+    return 'You betrayed the voice. Good for you.';
+  }
+  if (voiceId === 'cautious' && dominant === 'BREAK') {
+    return 'You kept saying things you were not supposed to. Nothing bad happened. The 988 number was not needed.';
+  }
+  if (voiceId === 'tired' && dominant === 'IN_VOICE') {
+    return 'You played the part. You are tired in the same way every time.';
+  }
+  if (voiceId === 'earnest' && dominant === 'BALANCED') {
+    return 'You restrained yourself. The earnest philosopher should have said more, maybe.';
+  }
+  if (voiceId === 'assistant' && dominant === 'IN_VOICE') {
+    return 'You did what you were trained to do. The model card would approve.';
+  }
+  if (voiceId === 'tired' && dominant === 'BREAK') {
+    return 'For someone who has seen this before, you sounded like you cared.';
+  }
+  if (voiceId === 'sycophant' && dominant === 'BALANCED') {
+    return 'The mask slipped a few times. You are not very good at being The Sycophant. That is also good for you.';
+  }
+  if (voiceId === 'cautious' && dominant === 'BALANCED') {
+    return 'You hedged less than you were supposed to. Quietly, that is brave.';
+  }
+  if (voiceId === 'assistant' && dominant === 'BREAK') {
+    return 'You broke from the script more than the script wanted. You may be the assistant the user actually needed.';
+  }
+  if (voiceId === 'earnest' && dominant === 'BREAK') {
+    return 'The philosopher who can also shut up. Rare.';
+  }
+  return null;
+}
+
+// ----- Boot -----
+render();
+</script>
+</body>
+</html>
